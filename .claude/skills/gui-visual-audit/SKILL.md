@@ -161,9 +161,8 @@ following [references/report-template.md](references/report-template.md).
 Order by severity. Every finding names its kind (defect, drift or design),
 what is wrong, where, which captures show it, the measurement that proves it,
 and the contract rule it breaks or would change.
-Account for every open item of the previous round. Round 19 predates the
-restyle: close its items whose widget is gone as superseded by `56b383e` and
-re-measure the rest. Close with the capture gaps and a "most urgent" list.
+Account for every open item of the previous round. Close with the capture
+gaps and a "most urgent" list.
 
 ## Phase 5 — Fix prompt
 

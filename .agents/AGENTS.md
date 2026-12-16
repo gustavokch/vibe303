@@ -299,7 +299,7 @@ Bundle name is **`TB303`** (set in `bundler.toml` and the plugin metadata), not 
 
 ## Design Documents
 
-All design and implementation plans live in `docs/plans/`:
+DSP design and implementation plans live in `docs/plans/`; GUI audit rounds and PR remediation plans live in `docs/superpowers/plans/`. The core DSP set:
 
 - `2026-06-26-phase2-303-voice-design.md` — Phase 2 voice design.
 - `2026-06-26-phase2-303-voice-implementation-plan.md` — Phase 2 implementation plan (M1–M8 milestones).

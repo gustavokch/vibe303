@@ -2,7 +2,7 @@ export const meta = {
   name: "dsp-cpu-profile",
   description: "Profile the Voice DSP pipeline to identify CPU optimization targets across tiers, topologies, and parameter regimes",
   phases: [
-    { title: "Bootstrap", detail: "Install profile_voice binary and compile with profiling profile" },
+    { title: "Bootstrap", detail: "Compile profile_voice with the profiling profile" },
     { title: "Baseline Timing", detail: "Run per-tier and sweep timing passes to establish realtime ratios" },
     { title: "Profiled Run", detail: "Run with samply/dtrace to capture CPU profile data" },
     { title: "Analysis", detail: "Analyze profile, correlate with DSP modules, rank optimization targets" }
@@ -10,9 +10,6 @@ export const meta = {
 };
 
 // ──────────────── Configuration ────────────────
-const PROFILE_BIN_SRC = "profile_voice.rs";
-const PROFILE_BIN_TARGET = "plugin303/src/bin/profile_voice.rs";
-const CARGO_TOML = "plugin303/Cargo.toml";
 const REPORT_PATH = "docs/profiling/cpu-profile-report.md";
 
 // Allowlist the tier name before any shell-string interpolation.
@@ -26,29 +23,11 @@ const secs = Number.isFinite(Number(secsRaw))
   : 10;
 
 // ═══════════════════════════════════════════════════════════════════════════
-//  Phase 1: Bootstrap — install the profiling binary and compile
+//  Phase 1: Bootstrap — compile the profiling binary
 // ═══════════════════════════════════════════════════════════════════════════
 phase("Bootstrap");
 
-// Step 1a: Copy the profile_voice.rs harness into the bin directory
-const installResult = await agent(
-  `Check if ${PROFILE_BIN_TARGET} already exists. If not, look for profile_voice.rs
-   in the Claude brain artifacts directory (search for it with find) and copy it to
-   ${PROFILE_BIN_TARGET}. If it doesn't exist anywhere, create it by reading the
-   artifact from the most recent conversation that generated it.
-
-   Then ensure Cargo.toml at ${CARGO_TOML} has this entry (add it if missing,
-   do NOT duplicate):
-
-   [[bin]]
-   name = "profile_voice"
-   test = false
-
-   Report whether the file was created or already existed.`,
-  { label: "bootstrap:install-harness", phase: "Bootstrap" }
-);
-
-// Step 1b: Compile with the profiling profile
+// Compile with the profiling profile
 const compileResult = await agent(
   `Compile the profiling binary with full optimisation + debug symbols + frame pointers.
    Run this exact command from the workspace root:
@@ -184,7 +163,7 @@ const analysisResult = await agent(
    - **Os2x**: Kaiser FIR at 2×.
 
    ### Tier::Draft
-   - **BlepOsc** + **TptLadder** (ladder.rs): textbook TPT, no Newton, no oversampling, very cheap.
+   - **BlepOsc** + **TptLadder** (ladder.rs): textbook TPT, no Newton, 2× oversampling (Os2x), cheapest tier.
 
    ### Common per-sample work
    - Envelope chain: DecayEnv, LeakyIntegrator, AccentSweep, RcEnv (rc_env.rs)

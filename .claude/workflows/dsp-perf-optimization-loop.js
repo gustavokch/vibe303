@@ -143,7 +143,7 @@ const gateChecks = [
   {
     name: "unit-tests",
     cmd: "cargo test -p plugin303 --lib",
-    desc: "Functional DSP unit tests (62 tests)"
+    desc: "Functional DSP unit tests"
   },
   {
     name: "no-alloc",
