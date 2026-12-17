@@ -1,6 +1,9 @@
 use plugin303::dsp::filter::Tier;
+use plugin303::dsp::vco::Vco303;
 use plugin303::dsp::voice::Voice;
-use plugin303::params::{CircuitTopology, CompTolerance, OscWave, VcaEnvMode, VcfTaps};
+use plugin303::params::{
+    CircuitTopology, CompTolerance, OscMixMode, OscWave, VcaEnvMode, VcfTaps,
+};
 
 fn realized_hz(buf: &[f32], sr: f32) -> f32 {
     let (mut first_t, mut last_t, mut count) = (-1.0f64, 0.0f64, 0i64);
@@ -137,6 +140,74 @@ fn transpose_moves_a_held_note() {
             assert!(
                 off_ct.abs() < 10.0,
                 "{tier:?}: {st:+} st moved {base_hz:.2} Hz to {hz:.2} Hz, {off_ct:+.1} ct off"
+            );
+        }
+    }
+}
+
+/// 0.5 s of a FUN voice on `tier` holding `note` with PITCH1 at +24 st and
+/// OCTAVE/TRANSPOSE at `transpose` semitones. The FUN VCO LUT is cached first,
+/// so equal pitches render equal samples on the circuit tiers.
+fn render_transposed(tier: Tier, note: u8, transpose: i32) -> Vec<f32> {
+    let sr = 48000.0;
+    Vco303::warm_cache_nominal(sr, true);
+    let mut v = Voice::new(sr);
+    v.set_tier_immediate(tier);
+    v.update_params(
+        0.0,  // tuning_cents
+        24.0, // osc1_pitch_st
+        0.0,  // osc2_pitch_st
+        1.0,  // osc1_vol
+        0.0,  // osc2_vol
+        OscWave::Saw,
+        0.5, // osc1_pw
+        0.0, // sub_vol
+        OscMixMode::Sum,
+        1.0, // cutoff
+        0.0, // resonance
+        0.0, // env_mod
+        0.5, // decay
+        0.5, // accent
+        0.0, // volume_db
+        VcfTaps::FourPole,
+        0.0,   // vcf_drive_db
+        false, // advanced_env
+        3.0,
+        200.0,
+        0.0,
+        200.0, // MEG ADSR
+        3.0,
+        200.0,
+        0.0,
+        200.0, // VEG ADSR
+        VcaEnvMode::Envelope,
+        0,   // comp_age
+        0.0, // comp_drift
+        CompTolerance::Zero,
+        0, // thermal_noise
+        CircuitTopology::Fun,
+        0.0, // sweep_pos
+        0,   // comp_seed
+        0.5, // glide
+        0.0, // reso_comp
+    );
+    v.set_transpose(transpose);
+    v.note_on(note);
+    v.set_gate(true, true, false, false);
+    (0..24000).map(|_| v.tick()).collect()
+}
+
+/// OCTAVE/TRANSPOSE stop at FUN's note range, MIDI 0 to 108. Past C8 the
+/// circuit VCO has no pitch to play, and with PITCH1 on top the polyBLEP
+/// oscillators ran past the sample rate, where their output grew without
+/// bound.
+#[test]
+fn transpose_stops_at_the_note_range() {
+    for tier in [Tier::Draft, Tier::Low, Tier::High] {
+        for (note, st) in [(108, 36), (0, -36)] {
+            assert!(
+                render_transposed(tier, note, st) == render_transposed(tier, note, 0),
+                "{tier:?}: note {note} at {st:+} st plays past the note range"
             );
         }
     }

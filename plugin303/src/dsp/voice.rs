@@ -21,6 +21,11 @@ pub fn midi_to_freq(note: u8) -> f32 {
     440.0 * 2.0f32.powf((note as f32 - 69.0) / 12.0)
 }
 
+/// FUN's note range, MIDI C-1 to C8: the span of the circuit VCO's pitch LUT.
+/// OCTAVE and TRANSPOSE stop at its ends in both topologies.
+const FUN_NOTE_MIN: f32 = 0.0;
+const FUN_NOTE_MAX: f32 = 108.0;
+
 /// Ambient temperature (°C) the NOISE control sets: 20 °C at 0, 40 °C at 100.
 /// Gate self-heating adds up to `SELF_HEAT_C` on top, slowly.
 pub fn ambient_temp_c(thermal_noise: i32) -> f32 {
@@ -1046,8 +1051,8 @@ impl Voice {
             self.target_pitch_st = self.target_pitch_st.clamp(24.0, 72.0);
             self.current_pitch_st = self.current_pitch_st.clamp(24.0, 72.0);
         } else {
-            self.target_pitch_st = self.target_pitch_st.clamp(0.0, 108.0);
-            self.current_pitch_st = self.current_pitch_st.clamp(0.0, 108.0);
+            self.target_pitch_st = self.target_pitch_st.clamp(FUN_NOTE_MIN, FUN_NOTE_MAX);
+            self.current_pitch_st = self.current_pitch_st.clamp(FUN_NOTE_MIN, FUN_NOTE_MAX);
         }
 
         self.vco.poll_lut_update();
@@ -1247,7 +1252,8 @@ impl Voice {
     }
 
     /// OCTAVE and TRANSPOSE in semitones. Like TUNING, the shift reaches both
-    /// VCOs and the sub at once, held notes included, in both topologies.
+    /// VCOs and the sub at once, held notes included, in both topologies. The
+    /// shifted note stops at FUN's range (`FUN_NOTE_MIN`..`FUN_NOTE_MAX`).
     pub fn set_transpose(&mut self, semitones: i32) {
         self.transpose_st = semitones as f32;
     }
@@ -1535,14 +1541,18 @@ impl Voice {
         let osc2_drift_val = self.drift_pitch_osc2.tick(0.15, self.sr);
         let osc2_drift_st = osc2_drift_val * 0.12 * self.drift;
 
-        // TUNING (cents) and OCTAVE/TRANSPOSE (semitones) shift both VCOs.
-        let global_st = self.tuning_offset / 100.0 + self.transpose_st;
+        // OCTAVE/TRANSPOSE move the note, up to FUN's range: past C8 the
+        // circuit VCO's LUT has no pitch, and past the sample rate the
+        // polyBLEP phase runs away. TUNING (cents) shifts both VCOs on top.
+        let note_st =
+            (self.current_pitch_st + self.transpose_st).clamp(FUN_NOTE_MIN, FUN_NOTE_MAX);
+        let tuning_st = self.tuning_offset / 100.0;
 
         let osc1_f = 440.0
             * 2.0f32.powf(
-                (self.current_pitch_st - 69.0
+                (note_st - 69.0
                     + self.osc1_pitch_st
-                    + global_st
+                    + tuning_st
                     + pitch_drift_st
                     + pitch_thermal_st)
                     / 12.0,
@@ -1573,9 +1583,9 @@ impl Voice {
         if self.osc2_gain > 0.0 {
             let osc2_f = 440.0
                 * 2.0f32.powf(
-                    (self.current_pitch_st - 69.0
+                    (note_st - 69.0
                         + self.osc2_pitch_st
-                        + global_st
+                        + tuning_st
                         + osc2_drift_st
                         + pitch_thermal_st)
                         / 12.0,
