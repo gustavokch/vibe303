@@ -25,10 +25,12 @@ fn apply(v: &mut Voice, topology: CircuitTopology, a: Analog) {
         0.0,
         0.0,
         0.0,
+        1.0, // osc1_vol
         0.0,
         OscWave::Saw,
         0.5,
         0.0,
+        plugin303::params::OscMixMode::Sum,
         0.5, // cutoff
         0.5, // resonance
         0.0, // env_mod: hold the cutoff still
@@ -175,10 +177,12 @@ fn test_age_100_maintains_positive_cutoff_and_resonance() {
         0.0,
         0.0,
         0.0,
+        1.0, // osc1_vol
         0.0,
         plugin303::params::OscWave::Saw,
         0.5,
         0.0,
+        plugin303::params::OscMixMode::Sum,
         0.5,
         0.5,
         0.5,
@@ -223,10 +227,12 @@ fn test_thermal_model_ramp_and_persistence() {
         0.0,
         0.0,
         0.0,
+        1.0, // osc1_vol
         0.0,
         plugin303::params::OscWave::Saw,
         0.5,
         0.0,
+        plugin303::params::OscMixMode::Sum,
         0.5,
         0.5,
         0.5,
@@ -287,10 +293,12 @@ fn test_drift_reso_and_osc2_pitch() {
         0.0,
         0.0,
         7.0,
+        0.2, // osc1_vol: VCO2 carries 80% of the mix
         0.8,
         plugin303::params::OscWave::Saw,
         0.5,
         0.0,
+        plugin303::params::OscMixMode::Sum,
         0.5,
         0.8,
         0.5,

@@ -14,7 +14,7 @@ pub struct Knob303<'a, P: Param> {
     accent_color: Option<nih_plug_egui::egui::Color32>,
     value_text: Option<String>,
     tooltip: Option<&'a str>,
-    neutral: Option<f32>,
+    neutral: Option<P::Plain>,
 }
 
 impl<'a, P: Param> Knob303<'a, P> {
@@ -50,7 +50,7 @@ impl<'a, P: Param> Knob303<'a, P> {
         self
     }
 
-    /// Hover text: what the knob does. Device banks use short labels (MIX2,
+    /// Hover text: what the knob does. Device banks use short labels (VCO2,
     /// R-COMP, DYN), so their knobs carry one (round-20 #11).
     pub fn tooltip(mut self, text: &'a str) -> Self {
         self.tooltip = Some(text);
@@ -60,13 +60,19 @@ impl<'a, P: Param> Knob303<'a, P> {
     /// Plain value the fill starts from, for a range around a neutral setting
     /// above zero (BRIGHT: 100% of 50..150%). At that value the knob draws no
     /// arc, like a bipolar knob on its detent.
-    pub fn neutral(mut self, plain: f32) -> Self {
+    pub fn neutral(mut self, plain: P::Plain) -> Self {
         self.neutral = Some(plain);
         self
     }
 }
 
-impl<'a, P: Param<Plain = f32>> Widget for Knob303<'a, P> {
+/// Any parameter whose plain values are ordered and have a zero: the stepped
+/// OCTAVE and TRANSPOSE are `IntParam`s.
+impl<'a, P> Widget for Knob303<'a, P>
+where
+    P: Param,
+    P::Plain: PartialOrd + Default,
+{
     fn ui(self, ui: &mut Ui) -> Response {
         let desired_size = Self::size(self.radius);
         let (rect, mut response) = ui.allocate_exact_size(desired_size, Sense::click_and_drag());
@@ -74,9 +80,14 @@ impl<'a, P: Param<Plain = f32>> Widget for Knob303<'a, P> {
         let center = pos2(rect.center().x, rect.top() + self.radius + 2.0);
         let normalized = self.param.unmodulated_normalized_value();
 
-        // Interaction
+        // Interaction. The drag keeps its own unsnapped position: a stepped
+        // parameter (OCTAVE, TRANSPOSE) snaps every set to a whole step, so
+        // adding each frame's delta to its value would drop every move
+        // smaller than half a step.
+        let drag_id = response.id.with("drag");
         if response.drag_started() {
             self.setter.begin_set_parameter(self.param);
+            ui.data_mut(|d| d.insert_temp(drag_id, normalized));
         }
         if response.dragged() {
             let drag_delta = -response.drag_delta().y;
@@ -85,12 +96,17 @@ impl<'a, P: Param<Plain = f32>> Widget for Knob303<'a, P> {
             } else {
                 0.005
             };
-            let new_val = (normalized + drag_delta * sensitivity).clamp(0.0, 1.0);
+            let from = ui
+                .data(|d| d.get_temp::<f32>(drag_id))
+                .unwrap_or(normalized);
+            let new_val = (from + drag_delta * sensitivity).clamp(0.0, 1.0);
+            ui.data_mut(|d| d.insert_temp(drag_id, new_val));
             self.setter.set_parameter_normalized(self.param, new_val);
             response.mark_changed();
         }
         if response.drag_stopped() {
             self.setter.end_set_parameter(self.param);
+            ui.data_mut(|d| d.remove::<f32>(drag_id));
         }
         if response.double_clicked() {
             self.setter.begin_set_parameter(self.param);
@@ -141,7 +157,7 @@ impl<'a, P: Param<Plain = f32>> Widget for Knob303<'a, P> {
 
             // 2. Value ring: full-sweep track, then the active fill. The fill
             // starts at the neutral value: the one the knob was given, else
-            // 0.0 of a bipolar range (plain minimum < 0, e.g. TUNING / PITCH /
+            // zero of a bipolar range (plain minimum < 0, e.g. TUNING / PITCH /
             // dB trims), else the minimum (round-13 issue 1, round-23 #4).
             painter.add(Shape::line(
                 arc_points(0.0, 1.0),
@@ -152,9 +168,10 @@ impl<'a, P: Param<Plain = f32>> Widget for Knob303<'a, P> {
             } else {
                 theme::TEXT_MUTED
             };
+            let zero = P::Plain::default();
             let origin = match self.neutral {
                 Some(plain) => Some(plain),
-                None if self.param.preview_plain(0.0) < 0.0 => Some(0.0),
+                None if self.param.preview_plain(0.0) < zero => Some(zero),
                 None => None,
             };
             let (fill_from, fill_to) = match origin {

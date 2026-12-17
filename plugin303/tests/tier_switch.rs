@@ -118,10 +118,12 @@ fn fun_mode_with_sub(v: &mut Voice) {
         0.0,
         0.0,
         0.0,
+        1.0, // osc1_vol
         0.0,
         OscWave::Saw,
         0.5,
         1.0, // sub_vol
+        plugin303::params::OscMixMode::Sum,
         0.6,
         0.3,
         0.0,

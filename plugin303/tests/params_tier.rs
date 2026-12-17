@@ -46,3 +46,12 @@ fn test_sequencer_parameters_declared() {
     );
     assert!(!params.seq_jitter.value());
 }
+
+/// Hosts see OCTAVE and TRANSPOSE as stepped (VST3 step count, CLAP stepped
+/// flag), so automation moves them a whole step at a time.
+#[test]
+fn octave_and_transpose_are_stepped_for_hosts() {
+    let params = Plugin303Params::default();
+    assert_eq!(params.octave.step_count(), Some(4));
+    assert_eq!(params.transpose.step_count(), Some(24));
+}

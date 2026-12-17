@@ -18,16 +18,29 @@ fn test_midi_and_bypass_params_exist_and_default() {
 #[test]
 fn test_pitch_to_midi_note_mapping() {
     // Key 0, Octave 0 is Middle C (MIDI Note 60)
-    assert_eq!(seq_pitch_to_midi_note(0, 0), 60);
+    assert_eq!(seq_pitch_to_midi_note(0, 0, 0), 60);
     // Key 3 (D#), Octave 0 -> 63
-    assert_eq!(seq_pitch_to_midi_note(3, 0), 63);
+    assert_eq!(seq_pitch_to_midi_note(3, 0, 0), 63);
     // Key 0, Octave -1 -> 48
-    assert_eq!(seq_pitch_to_midi_note(0, -1), 48);
+    assert_eq!(seq_pitch_to_midi_note(0, -1, 0), 48);
     // Key 0, Octave 1 -> 72
-    assert_eq!(seq_pitch_to_midi_note(0, 1), 72);
+    assert_eq!(seq_pitch_to_midi_note(0, 1, 0), 72);
     // Clamping to valid 0..127 range
-    assert_eq!(seq_pitch_to_midi_note(0, -6), 0);
-    assert_eq!(seq_pitch_to_midi_note(0, 10), 127);
+    assert_eq!(seq_pitch_to_midi_note(0, -6, 0), 0);
+    assert_eq!(seq_pitch_to_midi_note(0, 10, 0), 127);
+}
+
+/// OCTAVE and TRANSPOSE reach the sequencer's MIDI out, clamped like the
+/// pattern's own octaves.
+#[test]
+fn test_transpose_shifts_midi_out_notes() {
+    // Key 7, Octave 0 (G, 67) a fifth down -> 60
+    assert_eq!(seq_pitch_to_midi_note(7, 0, -7), 60);
+    // OCTAVE +2 with TRANSPOSE +12 on the top step: 72 + 36 -> 108
+    assert_eq!(seq_pitch_to_midi_note(12, 0, 36), 108);
+    // Past either end of the MIDI range
+    assert_eq!(seq_pitch_to_midi_note(0, -2, -37), 0);
+    assert_eq!(seq_pitch_to_midi_note(12, 2, 36), 127);
 }
 
 use plugin303::dsp::sequencer::{Pattern, PitchEntry, SeqEvent, Sequencer, TimeEntry};

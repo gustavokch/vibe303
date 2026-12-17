@@ -12,13 +12,19 @@ use super::sequencer::SeqEvent;
 use super::vco::Vco303;
 use super::warm_clipper::{ClipperOs, ClipperParams, WarmClipper};
 use crate::params::{
-    CircuitTopology, ClipperOversampling, CompTolerance, OscWave, VcaEnvMode, VcfTaps, VcoTrim,
+    CircuitTopology, ClipperOversampling, CompTolerance, OscMixMode, OscWave, VcaEnvMode, VcfTaps,
+    VcoTrim,
 };
 
 /// Equal-tempered MIDI note -> frequency (A4 = note 69 = 440 Hz).
 pub fn midi_to_freq(note: u8) -> f32 {
     440.0 * 2.0f32.powf((note as f32 - 69.0) / 12.0)
 }
+
+/// FUN's note range, MIDI C-1 to C8: the span of the circuit VCO's pitch LUT.
+/// OCTAVE and TRANSPOSE stop at its ends in both topologies.
+const FUN_NOTE_MIN: f32 = 0.0;
+const FUN_NOTE_MAX: f32 = 108.0;
 
 /// Ambient temperature (°C) the NOISE control sets: 20 °C at 0, 40 °C at 100.
 /// Gate self-heating adds up to `SELF_HEAT_C` on top, slowly.
@@ -358,10 +364,11 @@ pub struct Voice {
     osc1_pitch_st: f32,
     /// Pitch offset for Oscillator 2 (semitones).
     osc2_pitch_st: f32,
-    /// Relative volume of Oscillator 2 in [0, 1].
-    osc2_vol: f32,
-    /// Relative volume of sub-oscillator in [0, 1].
-    sub_vol: f32,
+    /// Mixer gains of VCO 1, VCO 2 and the sub-oscillator: the levels after
+    /// the SUM/NORM scaling (`update_params`).
+    osc1_gain: f32,
+    osc2_gain: f32,
+    sub_gain: f32,
     /// Normalised VCF Cutoff knob setting.
     cutoff_knob: f32,
     /// Normalised VCF Resonance knob setting.
@@ -415,6 +422,8 @@ pub struct Voice {
     ladder_thermal_state: i32,
     /// Fixed tuning offset.
     tuning_offset: f32,
+    /// OCTAVE and TRANSPOSE in semitones (`set_transpose`).
+    transpose_st: f32,
     /// VCA envelope trigger mode.
     vca_env_mode: VcaEnvMode,
     /// Toggle to use advanced envelope settings instead of classic 303 RC envelopes.
@@ -594,10 +603,12 @@ impl Voice {
             current_note: 60,
             base_hz: 261.63,
             tuning_offset: 0.0,
+            transpose_st: 0.0,
             osc1_pitch_st: 0.0,
             osc2_pitch_st: 0.0,
-            osc2_vol: 0.0,
-            sub_vol: 0.0,
+            osc1_gain: 1.0,
+            osc2_gain: 0.0,
+            sub_gain: 0.0,
             cutoff_knob: 0.5,
             reso_knob: 0.0,
             final_reso: 0.0,
@@ -753,10 +764,12 @@ impl Voice {
         tuning_cents: f32,
         osc1_pitch_st: f32,
         osc2_pitch_st: f32,
+        osc1_vol: f32,
         osc2_vol: f32,
         osc1_wave: OscWave,
         osc1_pw: f32,
         sub_vol: f32,
+        osc_mix_mode: OscMixMode,
         cutoff: f32,
         resonance: f32,
         env_mod: f32,
@@ -855,8 +868,10 @@ impl Voice {
         let (
             final_osc1_pitch,
             final_osc2_pitch,
+            final_osc1_vol,
             final_osc2_vol,
             final_sub_vol,
+            final_mix_mode,
             final_wave,
             final_pw,
             final_sweep,
@@ -875,8 +890,10 @@ impl Voice {
                 (
                     0.0,                  // osc1_pitch_st
                     0.0,                  // osc2_pitch_st
+                    1.0,                  // osc1_vol
                     0.0,                  // osc2_vol
                     0.0,                  // sub_vol
+                    OscMixMode::Sum,      // osc_mix_mode
                     wave,                 // waveform
                     0.5,                  // osc1_pw (fixed to 50% for standard square)
                     0.0,                  // sweep_pos
@@ -893,8 +910,10 @@ impl Voice {
                 (
                     osc1_pitch_st,
                     osc2_pitch_st,
+                    osc1_vol,
                     osc2_vol,
                     sub_vol,
+                    osc_mix_mode,
                     OscWave::Sweep,
                     osc1_pw,
                     sweep_pos,
@@ -909,8 +928,18 @@ impl Voice {
 
         self.osc1_pitch_st = final_osc1_pitch;
         self.osc2_pitch_st = final_osc2_pitch;
-        self.osc2_vol = final_osc2_vol;
-        self.sub_vol = final_sub_vol;
+        // SUM adds the levels like a hardware mixer. NORM scales them down
+        // once they add past 100%, so stacking oscillators never drives the
+        // filter harder than one oscillator at full level.
+        let mix_scale = match final_mix_mode {
+            OscMixMode::Sum => 1.0,
+            OscMixMode::Normalized => {
+                1.0 / (final_osc1_vol + final_osc2_vol + final_sub_vol).max(1.0)
+            }
+        };
+        self.osc1_gain = final_osc1_vol * mix_scale;
+        self.osc2_gain = final_osc2_vol * mix_scale;
+        self.sub_gain = final_sub_vol * mix_scale;
         self.cutoff_knob = cutoff;
         self.reso_knob = resonance;
         self.env_mod = env_mod;
@@ -1022,8 +1051,8 @@ impl Voice {
             self.target_pitch_st = self.target_pitch_st.clamp(24.0, 72.0);
             self.current_pitch_st = self.current_pitch_st.clamp(24.0, 72.0);
         } else {
-            self.target_pitch_st = self.target_pitch_st.clamp(0.0, 108.0);
-            self.current_pitch_st = self.current_pitch_st.clamp(0.0, 108.0);
+            self.target_pitch_st = self.target_pitch_st.clamp(FUN_NOTE_MIN, FUN_NOTE_MAX);
+            self.current_pitch_st = self.current_pitch_st.clamp(FUN_NOTE_MIN, FUN_NOTE_MAX);
         }
 
         self.vco.poll_lut_update();
@@ -1222,6 +1251,13 @@ impl Voice {
         self.vca_env.note_off();
     }
 
+    /// OCTAVE and TRANSPOSE in semitones. Like TUNING, the shift reaches both
+    /// VCOs and the sub at once, held notes included, in both topologies. The
+    /// shifted note stops at FUN's range (`FUN_NOTE_MIN`..`FUN_NOTE_MAX`).
+    pub fn set_transpose(&mut self, semitones: i32) {
+        self.transpose_st = semitones as f32;
+    }
+
     pub fn set_gate(&mut self, gate: bool, trigger: bool, accent: bool, slide: bool) {
         self.gate = gate;
         self.accent_active = accent;
@@ -1356,14 +1392,18 @@ impl Voice {
             // Draft: polyBLEP saw → TPT ladder at 2× oversample (cheapest).
             // The Draft trim matches its loudness to Best.
             Tier::Draft => {
-                let osc1 = self.osc.tick();
-                let sub = self.sub_osc.tick() * self.sub_vol;
-                let osc2 = if self.osc2_vol > 0.0 {
+                let osc1 = if self.osc1_gain > 0.0 {
+                    self.osc.tick()
+                } else {
+                    0.0
+                };
+                let sub = self.sub_osc.tick();
+                let osc2 = if self.osc2_gain > 0.0 {
                     self.osc2.tick()
                 } else {
                     0.0
                 };
-                let mix = (osc1 + sub) * (1.0 - self.osc2_vol) + osc2 * self.osc2_vol;
+                let mix = osc1 * self.osc1_gain + osc2 * self.osc2_gain + sub * self.sub_gain;
 
                 let hi = self.os2_draft.up(mix * self.drive);
                 let o = [self.filter.tick(hi[0]), self.filter.tick(hi[1])];
@@ -1376,14 +1416,18 @@ impl Voice {
             // rate High runs the same ladder at. Skips the costly nodal VCO
             // Newton but keeps the circuit-filter character.
             Tier::Low => {
-                let osc1 = self.osc_low.tick();
-                let sub = self.sub_osc_low.tick() * self.sub_vol;
-                let osc2 = if self.osc2_vol > 0.0 {
+                let osc1 = if self.osc1_gain > 0.0 {
+                    self.osc_low.tick()
+                } else {
+                    0.0
+                };
+                let sub = self.sub_osc_low.tick();
+                let osc2 = if self.osc2_gain > 0.0 {
                     self.osc2_low.tick()
                 } else {
                     0.0
                 };
-                let mix = (osc1 + sub) * (1.0 - self.osc2_vol) + osc2 * self.osc2_vol;
+                let mix = osc1 * self.osc1_gain + osc2 * self.osc2_gain + sub * self.sub_gain;
 
                 let hi = self.os2_low.up(mix * self.drive);
                 let o = [self.ladder_low.tick(hi[0]), self.ladder_low.tick(hi[1])];
@@ -1428,14 +1472,18 @@ impl Voice {
         if let Some(mix) = *cached {
             return mix;
         }
-        let osc1 = self.vco.tick() * VCO_GAIN;
-        let sub = self.sub_osc_circuit.tick() * self.sub_vol;
-        let osc2 = if self.osc2_vol > 0.0 {
+        let osc1 = if self.osc1_gain > 0.0 {
+            self.vco.tick() * VCO_GAIN
+        } else {
+            0.0
+        };
+        let sub = self.sub_osc_circuit.tick();
+        let osc2 = if self.osc2_gain > 0.0 {
             self.vco2.tick() * VCO_GAIN
         } else {
             0.0
         };
-        let mix = (osc1 + sub) * (1.0 - self.osc2_vol) + osc2 * self.osc2_vol;
+        let mix = osc1 * self.osc1_gain + osc2 * self.osc2_gain + sub * self.sub_gain;
         *cached = Some(mix);
         mix
     }
@@ -1493,12 +1541,15 @@ impl Voice {
         let osc2_drift_val = self.drift_pitch_osc2.tick(0.15, self.sr);
         let osc2_drift_st = osc2_drift_val * 0.12 * self.drift;
 
-        // Tuning offset
-        let tuning_st = self.tuning_offset / 100.0; // cents to semitones
+        // OCTAVE/TRANSPOSE move the note, up to FUN's range: past C8 the
+        // circuit VCO's LUT has no pitch, and past the sample rate the
+        // polyBLEP phase runs away. TUNING (cents) shifts both VCOs on top.
+        let note_st = (self.current_pitch_st + self.transpose_st).clamp(FUN_NOTE_MIN, FUN_NOTE_MAX);
+        let tuning_st = self.tuning_offset / 100.0;
 
         let osc1_f = 440.0
             * 2.0f32.powf(
-                (self.current_pitch_st - 69.0
+                (note_st - 69.0
                     + self.osc1_pitch_st
                     + tuning_st
                     + pitch_drift_st
@@ -1528,10 +1579,10 @@ impl Voice {
             self.sub_osc_circuit.set_freq(sub_f, self.sr);
         }
 
-        if self.osc2_vol > 0.0 {
+        if self.osc2_gain > 0.0 {
             let osc2_f = 440.0
                 * 2.0f32.powf(
-                    (self.current_pitch_st - 69.0
+                    (note_st - 69.0
                         + self.osc2_pitch_st
                         + tuning_st
                         + osc2_drift_st
