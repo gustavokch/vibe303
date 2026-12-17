@@ -127,6 +127,20 @@ pub enum VcaEnvMode {
     Envelope,
 }
 
+/// How the souped-up mixer combines the VCO1, VCO2 and SUB levels.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Enum)]
+pub enum OscMixMode {
+    /// The levels add, like a hardware mixer: stacking oscillators drives the
+    /// filter harder.
+    #[default]
+    #[name = "Sum"]
+    Sum,
+    /// Levels that add past 100% are scaled down, so stacking oscillators
+    /// never drives the filter harder than one oscillator at full level.
+    #[name = "Normalized"]
+    Normalized,
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Enum)]
 pub enum ClipperOversampling {
     #[default]
@@ -315,6 +329,10 @@ pub struct Plugin303Params {
     // --- Classic Front Panel ---
     #[id = "tuning"]
     pub tuning: FloatParam,
+    #[id = "octave"]
+    pub octave: FloatParam,
+    #[id = "transpose"]
+    pub transpose: FloatParam,
     #[id = "cutoff"]
     pub cutoff: FloatParam,
     #[id = "resonance"]
@@ -357,12 +375,16 @@ pub struct Plugin303Params {
     pub osc1_pitch: FloatParam,
     #[id = "osc2_pitch"]
     pub osc2_pitch: FloatParam,
+    #[id = "osc1_vol"]
+    pub osc1_vol: FloatParam,
     #[id = "osc2_vol"]
     pub osc2_vol: FloatParam,
     #[id = "osc1_pw"]
     pub osc1_pw: FloatParam,
     #[id = "sub_vol"]
     pub sub_vol: FloatParam,
+    #[id = "osc_mix_mode"]
+    pub osc_mix_mode: EnumParam<OscMixMode>,
     #[id = "sweep_pos"]
     pub sweep_pos: FloatParam,
     #[id = "vcf_taps"]
@@ -461,14 +483,22 @@ pub struct Plugin303Params {
 }
 
 impl Plugin303Params {
+    /// OCTAVE and TRANSPOSE in semitones: the shift of every played note, in
+    /// the voice and in the sequencer's MIDI out.
+    pub fn transpose_semitones(&self) -> i32 {
+        (self.octave.value() * 12.0 + self.transpose.value()).round() as i32
+    }
+
     pub fn is_param_active(&self, param_id: &str) -> bool {
         match self.topology.value() {
             CircuitTopology::Accurate => match param_id {
                 "osc1_pitch"
                 | "osc2_pitch"
+                | "osc1_vol"
                 | "osc2_vol"
                 | "osc1_pw"
                 | "sub_vol"
+                | "osc_mix_mode"
                 | "sweep_pos"
                 | "vcf_taps"
                 | "vcf_drive"
@@ -606,6 +636,11 @@ impl Default for Plugin303Params {
         } else {
             0.0
         };
+        let (default_octave, default_transpose) = if qa_knob_extremes {
+            (-2.0, -12.0)
+        } else {
+            (0.0, 0.0)
+        };
         let default_cutoff = if qa_knobs { 0.75 } else { 0.5 };
 
         let (default_osc1_pitch, default_osc2_pitch) = if qa_knob_extremes {
@@ -651,6 +686,30 @@ impl Default for Plugin303Params {
             )
             .with_unit(" ct")
             .with_value_to_string(Arc::new(crate::value_text::signed)),
+
+            octave: FloatParam::new(
+                "Octave",
+                default_octave,
+                FloatRange::Linear {
+                    min: -2.0,
+                    max: 2.0,
+                },
+            )
+            .with_step_size(1.0)
+            .with_unit(" oct")
+            .with_value_to_string(Arc::new(crate::value_text::signed_int)),
+
+            transpose: FloatParam::new(
+                "Transpose",
+                default_transpose,
+                FloatRange::Linear {
+                    min: -12.0,
+                    max: 12.0,
+                },
+            )
+            .with_step_size(1.0)
+            .with_unit(" st")
+            .with_value_to_string(Arc::new(crate::value_text::signed_int)),
 
             cutoff: percent(FloatParam::new(
                 "Cutoff",
@@ -744,6 +803,12 @@ impl Default for Plugin303Params {
             .with_unit(" st")
             .with_value_to_string(Arc::new(crate::value_text::signed)),
 
+            osc1_vol: percent(FloatParam::new(
+                "Osc 1 Volume",
+                1.0,
+                FloatRange::Linear { min: 0.0, max: 1.0 },
+            )),
+
             osc2_vol: percent(FloatParam::new(
                 "Osc 2 Volume",
                 0.0,
@@ -761,6 +826,8 @@ impl Default for Plugin303Params {
                 0.0,
                 FloatRange::Linear { min: 0.0, max: 1.0 },
             )),
+
+            osc_mix_mode: EnumParam::new("Osc Mix Mode", OscMixMode::Sum),
 
             sweep_pos: percent(FloatParam::new(
                 "Sweep Morph",

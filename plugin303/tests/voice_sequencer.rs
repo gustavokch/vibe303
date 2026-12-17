@@ -89,10 +89,12 @@ fn classic_voice(decay: f32) -> Voice {
         0.0,
         0.0,
         0.0,
+        1.0, // osc1_vol
         0.0,
         OscWave::Saw,
         0.5,
         0.0,
+        plugin303::params::OscMixMode::Sum,
         0.4,
         0.5,
         0.8,

@@ -18,7 +18,8 @@ pub fn render_souped_panel(ui: &mut Ui, params: &Plugin303Params, setter: &Param
             ui,
             |header_ui| {
                 if !is_accurate {
-                    // Header runs right-to-left: add VCA ENV first, then VCF TAPS.
+                    // Header runs right-to-left: add VCA ENV first, then VCF
+                    // TAPS, then MIXER.
                     header_ui.add(
                         SlideSwitch::new(&params.vca_env_mode, setter, "VCA ENV", &["GATE", "ENV"])
                             .caption_left(),
@@ -38,6 +39,21 @@ pub fn render_souped_panel(ui: &mut Ui, params: &Plugin303Params, setter: &Param
                             .caption_left(),
                         )
                         .on_hover_text("Filter slope: 2, 3 or 4 poles");
+                    header_ui
+                        .add(
+                            SlideSwitch::new(
+                                &params.osc_mix_mode,
+                                setter,
+                                "MIXER",
+                                &["SUM", "NORM"],
+                            )
+                            .caption_left(),
+                        )
+                        .on_hover_text(
+                            "SUM: the VCO1, VCO2 and SUB levels add, so stacking oscillators \
+                             drives the filter harder. NORM: levels that add past 100% are \
+                             scaled down to one oscillator at full level.",
+                        );
                 }
             },
             |body_ui| {
@@ -117,11 +133,12 @@ pub fn render_souped_panel(ui: &mut Ui, params: &Plugin303Params, setter: &Param
                         }
                     });
                 } else {
-                    // Row of 9 MEDIUM knobs filling the full 50 px body, top-aligned
+                    // Row of 10 MEDIUM knobs filling the full 50 px body,
+                    // top-aligned: pitches, mixer, wave shape, filter, glide.
                     body_ui.horizontal_top(|ui| {
                         ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
                         let total_w = ui.available_width();
-                        let col_w = total_w / 9.0;
+                        let col_w = total_w / 10.0;
                         let col_h = ui.available_height();
 
                         let mut render_knob = |enabled, knob: Knob303<'_, _>| {
@@ -133,31 +150,6 @@ pub fn render_souped_panel(ui: &mut Ui, params: &Plugin303Params, setter: &Param
                             .inner
                         };
 
-                        render_knob(
-                            true,
-                            Knob303::new(
-                                &params.vcf_drive,
-                                setter,
-                                "VCF DRIVE",
-                                theme::KNOB_RADIUS_MEDIUM,
-                            )
-                            .tooltip("VCF input drive (dB)"),
-                        );
-                        render_knob(
-                            true,
-                            Knob303::new(&params.sub_vol, setter, "SUB", theme::KNOB_RADIUS_MEDIUM)
-                                .tooltip("Sub-oscillator level"),
-                        );
-                        render_knob(
-                            true,
-                            Knob303::new(&params.glide, setter, "GLIDE", theme::KNOB_RADIUS_MEDIUM)
-                                .value_text(crate::value_text::glide(
-                                    params.glide.unmodulated_plain_value(),
-                                    params.topology.value(),
-                                    params.advanced_env.value(),
-                                ))
-                                .tooltip("Pitch glide time on slid notes"),
-                        );
                         render_knob(
                             true,
                             Knob303::new(
@@ -181,12 +173,27 @@ pub fn render_souped_panel(ui: &mut Ui, params: &Plugin303Params, setter: &Param
                         render_knob(
                             true,
                             Knob303::new(
+                                &params.osc1_vol,
+                                setter,
+                                "VCO1",
+                                theme::KNOB_RADIUS_MEDIUM,
+                            )
+                            .tooltip("Oscillator 1 level"),
+                        );
+                        render_knob(
+                            true,
+                            Knob303::new(
                                 &params.osc2_vol,
                                 setter,
-                                "MIX2",
+                                "VCO2",
                                 theme::KNOB_RADIUS_MEDIUM,
                             )
                             .tooltip("Oscillator 2 level"),
+                        );
+                        render_knob(
+                            true,
+                            Knob303::new(&params.sub_vol, setter, "SUB", theme::KNOB_RADIUS_MEDIUM)
+                                .tooltip("Sub-oscillator level, one octave below oscillator 1"),
                         );
                         render_knob(
                             params.is_param_active("osc1_pw"),
@@ -207,6 +214,16 @@ pub fn render_souped_panel(ui: &mut Ui, params: &Plugin303Params, setter: &Param
                         render_knob(
                             true,
                             Knob303::new(
+                                &params.vcf_drive,
+                                setter,
+                                "VCF DRIVE",
+                                theme::KNOB_RADIUS_MEDIUM,
+                            )
+                            .tooltip("VCF input drive (dB)"),
+                        );
+                        render_knob(
+                            true,
+                            Knob303::new(
                                 &params.reso_comp,
                                 setter,
                                 "R-COMP",
@@ -216,6 +233,16 @@ pub fn render_souped_panel(ui: &mut Ui, params: &Plugin303Params, setter: &Param
                                 "Resonance gain compensation: makes up the level lost at high \
                                  resonance",
                             ),
+                        );
+                        render_knob(
+                            true,
+                            Knob303::new(&params.glide, setter, "GLIDE", theme::KNOB_RADIUS_MEDIUM)
+                                .value_text(crate::value_text::glide(
+                                    params.glide.unmodulated_plain_value(),
+                                    params.topology.value(),
+                                    params.advanced_env.value(),
+                                ))
+                                .tooltip("Pitch glide time on slid notes"),
                         );
                     });
                 }

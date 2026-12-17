@@ -53,10 +53,12 @@ fn test_live_tweaks_during_playback() {
         0.0,
         0.0,
         0.0,
+        1.0, // osc1_vol
         0.0,
         OscWave::Saw,
         0.5,
         0.0,
+        plugin303::params::OscMixMode::Sum,
         0.5,
         0.5,
         0.5,
@@ -103,4 +105,39 @@ fn test_live_tweaks_during_playback() {
     let hz_settled = realized_hz(&buf_settled, sr);
     let error_settled = (1200.0 * (hz_settled / target).log2()).abs();
     eprintln!("Pitch 1s after live age tweak: {hz_settled:.2} Hz (error {error_settled:.1} cents)");
+}
+
+/// OCTAVE/TRANSPOSE move a held note at once, on the polyBLEP oscillator
+/// (Draft) and the circuit VCO (High) alike.
+#[test]
+fn transpose_moves_a_held_note() {
+    let sr = 48000.0;
+    for tier in [Tier::Draft, Tier::High] {
+        let mut v = Voice::new(sr);
+        v.set_tier_immediate(tier);
+        v.set_wave(OscWave::Saw);
+        v.set_cutoff(4000.0);
+        v.set_reso(0.0);
+        v.note_on(57); // A3, 220 Hz
+        v.set_gate(true, true, false, false);
+        for _ in 0..4800 {
+            v.tick();
+        }
+        let base: Vec<f32> = (0..9600).map(|_| v.tick()).collect();
+        let base_hz = realized_hz(&base, sr);
+
+        for st in [12, -12, 7] {
+            v.set_transpose(st);
+            for _ in 0..2400 {
+                v.tick();
+            }
+            let buf: Vec<f32> = (0..9600).map(|_| v.tick()).collect();
+            let hz = realized_hz(&buf, sr);
+            let off_ct = 1200.0 * (hz / base_hz).log2() - 100.0 * st as f32;
+            assert!(
+                off_ct.abs() < 10.0,
+                "{tier:?}: {st:+} st moved {base_hz:.2} Hz to {hz:.2} Hz, {off_ct:+.1} ct off"
+            );
+        }
+    }
 }

@@ -10,10 +10,12 @@ fn test_accent_stacking() {
         0.0,
         0.0,
         0.0,
+        1.0, // osc1_vol
         0.0,
         plugin303::params::OscWave::Saw,
         0.5,
         0.0,
+        plugin303::params::OscMixMode::Sum,
         0.5,
         0.5,
         0.5,
@@ -192,10 +194,12 @@ fn test_accent_decay_fixed_200ms() {
             0.0,
             0.0,
             0.0,
+            1.0, // osc1_vol
             0.0,
             plugin303::params::OscWave::Saw,
             0.5,
             0.0,
+            plugin303::params::OscMixMode::Sum,
             0.0, // min cutoff
             0.0, // min reso
             1.0, // max env_mod

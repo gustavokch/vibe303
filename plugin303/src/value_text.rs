@@ -15,6 +15,12 @@ pub fn signed(v: f32) -> String {
     }
 }
 
+/// A whole number with its sign, `+0` on the centre detent: the stepped
+/// OCTAVE and TRANSPOSE. The unit comes from the parameter's `with_unit`.
+pub fn signed_int(v: f32) -> String {
+    format!("{:+}", v.round() as i32)
+}
+
 /// Milliseconds; seconds from 999.5 ms, where `{:.0}` would round to "1000 ms";
 /// one decimal below 10 ms.
 pub fn ms_or_s(ms: f32) -> String {

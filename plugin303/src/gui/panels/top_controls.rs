@@ -88,7 +88,7 @@ pub fn render_voice_panel(ui: &mut Ui, params: &Plugin303Params, setter: &ParamS
                 ui.add_space(4.0);
 
                 ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
-                let col_w = ui.available_width() / 7.0;
+                let col_w = ui.available_width() / 9.0;
                 let col_h = ui.available_height();
                 let mut render_knob = |knob: Knob303<'_, _>| {
                     ui.allocate_ui_with_layout(
@@ -99,6 +99,25 @@ pub fn render_voice_panel(ui: &mut Ui, params: &Plugin303Params, setter: &ParamS
                         },
                     );
                 };
+                render_knob(
+                    Knob303::new(&params.octave, setter, "OCTAVE", theme::KNOB_RADIUS_LARGE)
+                        .tooltip(
+                            "Shifts every note by octaves: MIDI input, the sequencer and its \
+                             MIDI out",
+                        ),
+                );
+                render_knob(
+                    Knob303::new(
+                        &params.transpose,
+                        setter,
+                        "TRANSPOSE",
+                        theme::KNOB_RADIUS_LARGE,
+                    )
+                    .tooltip(
+                        "Shifts every note by semitones: MIDI input, the sequencer and its \
+                             MIDI out",
+                    ),
+                );
                 render_knob(Knob303::new(
                     &params.tuning,
                     setter,

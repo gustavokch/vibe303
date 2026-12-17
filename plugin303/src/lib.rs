@@ -12,7 +12,8 @@ pub mod standalone_args;
 pub mod value_text;
 use dsp::sequencer::{SeqEvent, Sequencer};
 use dsp::voice::{Voice, VoiceClipperParams};
-use params::{CircuitTopology, Plugin303Params, QaState};
+use nih_plug::wrapper::state::ParamValue;
+use params::{CircuitTopology, OscMixMode, Plugin303Params, QaState};
 
 /// Step the playhead is pinned to in the `running` and `running_note` QA states.
 const QA_PLAYHEAD_STEP: u8 = 3;
@@ -27,9 +28,10 @@ pub fn qa_playhead_pin(state: Option<&str>) -> Option<u8> {
         .then_some(QA_PLAYHEAD_STEP)
 }
 
-/// Convert sequencer step key (0..12) and octave (-2..2) to standard MIDI note number (0..127).
-pub fn seq_pitch_to_midi_note(key: i8, octave: i8) -> u8 {
-    let note = 60 + key as i16 + (octave as i16 * 12);
+/// Convert sequencer step key (0..12) and octave (-2..2), shifted by
+/// `transpose` semitones, to standard MIDI note number (0..127).
+pub fn seq_pitch_to_midi_note(key: i8, octave: i8, transpose: i32) -> u8 {
+    let note = 60 + i32::from(key) + i32::from(octave) * 12 + transpose;
     note.clamp(0, 127) as u8
 }
 
@@ -221,6 +223,35 @@ impl Plugin for Plugin303 {
         }
     }
 
+    /// Sessions saved before the VCO1/VCO2/SUB mixer stored MIX2 as a
+    /// crossfade, `(osc1 + sub)·(1 − mix2) + osc2·mix2`, which maps exactly
+    /// onto the SUM mixer. The other parameters added with it get their
+    /// neutral values: nih-plug leaves a parameter the state lacks at its
+    /// current value.
+    fn filter_state(state: &mut PluginState) {
+        if state.params.contains_key("osc1_vol") {
+            return;
+        }
+        let plain = |id: &str| match state.params.get(id) {
+            Some(ParamValue::F32(v)) => *v,
+            _ => 0.0,
+        };
+        let mix2 = plain("osc2_vol");
+        let sub = plain("sub_vol");
+        for (id, value) in [
+            ("osc1_vol", ParamValue::F32(1.0 - mix2)),
+            ("sub_vol", ParamValue::F32(sub * (1.0 - mix2))),
+            (
+                "osc_mix_mode",
+                ParamValue::I32(OscMixMode::Sum.to_index() as i32),
+            ),
+            ("octave", ParamValue::F32(0.0)),
+            ("transpose", ParamValue::F32(0.0)),
+        ] {
+            state.params.insert(id.to_string(), value);
+        }
+    }
+
     fn initialize(
         &mut self,
         _layout: &AudioIOLayout,
@@ -295,10 +326,12 @@ impl Plugin for Plugin303 {
             self.params.tuning.value(),
             self.params.osc1_pitch.value(),
             self.params.osc2_pitch.value(),
+            self.params.osc1_vol.value(),
             self.params.osc2_vol.value(),
             self.params.waveform.value(),
             self.params.osc1_pw.value(),
             self.params.sub_vol.value(),
+            self.params.osc_mix_mode.value(),
             self.params.cutoff.value(),
             self.params.resonance.value(),
             self.params.env_mod.value(),
@@ -329,6 +362,8 @@ impl Plugin for Plugin303 {
         );
         self.voice
             .set_vcf_brightness(self.params.vcf_brightness.value());
+        let transpose = self.params.transpose_semitones();
+        self.voice.set_transpose(transpose);
         self.voice.update_clipper_params(VoiceClipperParams {
             bypass: self.params.clipper_bypass.value(),
             os: self.params.clipper_os.value(),
@@ -503,7 +538,7 @@ impl Plugin for Plugin303 {
                                         velocity: 0.0,
                                     });
                                 }
-                                let note = seq_pitch_to_midi_note(key, octave);
+                                let note = seq_pitch_to_midi_note(key, octave, transpose);
                                 let velocity = if accent { 1.0 } else { 0.70 };
                                 context.send_event(NoteEvent::NoteOn {
                                     timing,
@@ -519,7 +554,7 @@ impl Plugin for Plugin303 {
                                 octave,
                                 accent,
                             } => {
-                                let note = seq_pitch_to_midi_note(key, octave);
+                                let note = seq_pitch_to_midi_note(key, octave, transpose);
                                 let velocity = if accent { 1.0 } else { 0.70 };
                                 if let Some((prev_ch, prev_note)) = self.active_seq_midi_note.take()
                                 {

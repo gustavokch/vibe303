@@ -9,7 +9,7 @@ mod common;
 
 use plugin303::dsp::filter::Tier;
 use plugin303::dsp::voice::Voice;
-use plugin303::params::{CircuitTopology, CompTolerance, OscWave, VcaEnvMode, VcfTaps};
+use plugin303::params::{CircuitTopology, CompTolerance, OscMixMode, OscWave, VcaEnvMode, VcfTaps};
 
 const SR: f32 = 48_000.0;
 /// Sample index at which the tier switch is requested.
@@ -34,10 +34,12 @@ fn voice_on(start: Tier, sub_vol: f32, resonance: f32, topology: CircuitTopology
         0.0,                 // tuning_cents
         0.0,                 // osc1_pitch_st
         0.0,                 // osc2_pitch_st
+        1.0,                 // osc1_vol
         0.0,                 // osc2_vol
         OscWave::Saw,        // osc1_wave
         0.5,                 // osc1_pw
         sub_vol,             // sub_vol
+        OscMixMode::Sum,     // osc_mix_mode
         0.5,                 // cutoff (normalised)
         resonance,           // resonance
         0.5,                 // env_mod

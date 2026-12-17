@@ -271,9 +271,9 @@ fn assert_knob_values_fit(device: &str, size: Vec2, count: usize, add: &mut dyn 
 }
 
 /// At the widest values the knobs reach (`knob_extremes`: PITCH ±24 st, IN/OUT
-/// ±18 dB, TUNING -100 ct, BRIGHT 150%), every value fits its pill and every
-/// pill fits its knob. Round 22 #2: 8-character values were 39.7 pt in a 38 pt
-/// pill.
+/// ±18 dB, TUNING -100 ct, TRANSPOSE -12 st, BRIGHT 150%), every value fits its
+/// pill and every pill fits its knob. Round 22 #2: 8-character values were
+/// 39.7 pt in a 38 pt pill.
 #[test]
 fn knob_values_fit_their_pills_and_pills_fit_their_knobs() {
     let _lock = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
@@ -283,10 +283,10 @@ fn knob_values_fit_their_pills_and_pills_fit_their_knobs() {
     let setter = ParamSetter::new(&host);
     let (left, right) = split_columns(GUI_WIDTH as f32 - 2.0 * MARGIN);
 
-    assert_knob_values_fit("VOICE", vec2(left, VOICE_ROW_H), 7, &mut |ui| {
+    assert_knob_values_fit("VOICE", vec2(left, VOICE_ROW_H), 9, &mut |ui| {
         top_controls::render_voice_panel(ui, &params, &setter)
     });
-    assert_knob_values_fit("SOUPED-UP ENGINE", vec2(left, BANK_ROW_H), 9, &mut |ui| {
+    assert_knob_values_fit("SOUPED-UP ENGINE", vec2(left, BANK_ROW_H), 10, &mut |ui| {
         souped_panel::render_souped_panel(ui, &params, &setter)
     });
     assert_knob_values_fit("OUTPUT CLIPPER", vec2(left, BANK_ROW_H), 9, &mut |ui| {

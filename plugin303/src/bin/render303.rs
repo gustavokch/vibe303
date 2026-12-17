@@ -61,10 +61,12 @@ fn main() {
         0.0,       // tuning_cents
         0.0,       // osc1_pitch_st
         0.0,       // osc2_pitch_st
+        1.0,       // osc1_vol
         0.0,       // osc2_vol
         wave_mode, // osc1_wave (keep wave set by set_wave)
         0.5,       // osc1_pw
         0.0,       // sub_vol
+        plugin303::params::OscMixMode::Sum,
         cutoff,
         reso / 100.0,
         env_mod,

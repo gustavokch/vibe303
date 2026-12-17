@@ -228,7 +228,7 @@ fn left_column_width() -> f32 {
     split_columns(GUI_WIDTH as f32 - 2.0 * MARGIN).0
 }
 
-/// The engine devices label their controls with abbreviations (MIX2, R-COMP,
+/// The engine devices label their controls with abbreviations (VCO2, R-COMP,
 /// DYN, …); each control says what it is on hover (round-20 #11).
 #[test]
 fn engine_device_controls_explain_themselves() {
@@ -239,11 +239,11 @@ fn engine_device_controls_explain_themselves() {
     let setter = ParamSetter::new(&host);
 
     let mut rig = Rig::new(vec2(left_column_width(), BANK_ROW_H + TOOLTIP_ROOM));
-    // 9 knobs + VCA ENV + VCF TAPS.
+    // 10 knobs + VCA ENV + VCF TAPS + MIXER.
     assert_controls_explain(
         &mut rig,
         &mut |ui| souped_panel::render_souped_panel(ui, &params, &setter),
-        11,
+        13,
     );
 
     let mut rig = Rig::new(vec2(left_column_width(), BANK_ROW_H + TOOLTIP_ROOM));

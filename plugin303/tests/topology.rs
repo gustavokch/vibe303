@@ -12,9 +12,11 @@ fn test_topology_param_defaults_and_blackouts() {
     // Souped-up parameters should be active in Fun mode
     assert!(params.is_param_active("osc1_pitch"));
     assert!(params.is_param_active("osc2_pitch"));
+    assert!(params.is_param_active("osc1_vol"));
     assert!(params.is_param_active("osc2_vol"));
     assert!(params.is_param_active("osc1_pw"));
     assert!(params.is_param_active("sub_vol"));
+    assert!(params.is_param_active("osc_mix_mode"));
     assert!(params.is_param_active("sweep_pos"));
     assert!(params.is_param_active("vcf_taps"));
     assert!(params.is_param_active("vcf_drive"));
@@ -25,6 +27,8 @@ fn test_topology_param_defaults_and_blackouts() {
 
     // Classic parameters should be active
     assert!(params.is_param_active("tuning"));
+    assert!(params.is_param_active("octave"));
+    assert!(params.is_param_active("transpose"));
     assert!(params.is_param_active("cutoff"));
     assert!(params.is_param_active("resonance"));
     assert!(params.is_param_active("reso_comp"));
@@ -40,10 +44,12 @@ fn test_accurate_topology_dsp_coercion() {
         0.0,
         0.0,
         0.0,
+        1.0, // osc1_vol
         0.0,
         OscWave::Saw,
         0.5,
         0.0,
+        plugin303::params::OscMixMode::Sum,
         0.5,
         0.5,
         0.5,
@@ -86,10 +92,12 @@ fn test_accurate_topology_dsp_coercion() {
         0.0,
         5.0,
         -12.0,
+        0.2, // VCO1 level, with NORM below: the stock mixer ignores both
         0.8,
         OscWave::Sweep,
         0.85,
         0.9, // Osc 2 vol/detune, Sweep wave, pw, sub_vol active
+        plugin303::params::OscMixMode::Normalized,
         0.5,
         0.5,
         0.5,
@@ -142,10 +150,12 @@ fn test_fun_topology_dsp_activation() {
         0.0,
         0.0,
         0.0,
+        1.0, // osc1_vol
         0.0,
         OscWave::Sweep,
         0.5,
         0.0,
+        plugin303::params::OscMixMode::Sum,
         0.5,
         0.0,
         0.5,
@@ -182,10 +192,12 @@ fn test_fun_topology_dsp_activation() {
         0.0,
         0.0,
         5.0,
+        0.5, // osc1_vol: VCO1 and VCO2 at 50% each
         0.5,
         OscWave::Sweep,
         0.5,
-        0.0, // Osc 2 detuned and active at 50% volume
+        0.0,
+        plugin303::params::OscMixMode::Sum,
         0.5,
         0.0,
         0.5,

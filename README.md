@@ -32,12 +32,13 @@ The VCO and VCF are modeled as circuit IR (`circuit/*.toml`), emitted to SPICE, 
 
 ### 2. Topology: Accurate and Fun
 
-- **Accurate:** hardware behavior. Fixed 4-pole filter, no drive, no second oscillator, no sub, no pulse-width adjustment, Sweep wave falls back to Saw, simple envelopes, pitch limited to MIDI 24 to 72. The SOUPED-UP ENGINE device dims its controls.
-- **Fun:** unlocks the Souped-Up engine and widens the pitch range to MIDI 0 to 108. Fun is the default.
+- **Accurate:** hardware behavior. Fixed 4-pole filter, no drive, no second oscillator, no sub, no pulse-width adjustment, Sweep wave falls back to Saw, simple envelopes, sequencer pitch limited to MIDI 24 to 72 before OCTAVE and TRANSPOSE. The SOUPED-UP ENGINE device dims its controls.
+- **Fun:** unlocks the Souped-Up engine and widens the sequencer pitch range to MIDI 0 to 108. Fun is the default.
 
 ### 3. Voice
 
-- **Oscillators:** Saw, Square, and a continuous Saw to Square Sweep. Souped-Up adds a second oscillator with pitch and mix, a sub oscillator, and sweep. PW adjusts the static pulse width on Draft and Low; High and Best use the circuit square and disable PW.
+- **Oscillators:** Saw, Square, and a continuous Saw to Square Sweep. Souped-Up adds a second oscillator with its own pitch, a sub oscillator, sweep, and a mixer with separate VCO1, VCO2 and SUB levels. The MIXER switch picks SUM (the levels add, so stacking oscillators drives the filter harder) or NORM (levels that add past 100% are scaled down to one oscillator at full level). PW adjusts the static pulse width on Draft and Low; High and Best use the circuit square and disable PW.
+- **Pitch:** OCTAVE (±2) and TRANSPOSE (±12 semitones) shift every note in both topologies: MIDI input, the sequencer, and the sequencer's MIDI out. Like TUNING, they move a held note at once.
 - **Filter:** diode ladder with switchable 2-pole (12 dB/oct), 3-pole (18 dB/oct), and 4-pole (24 dB/oct) taps, plus drive and resonance gain compensation.
 - **Envelopes and accent:**
   - RC envelope decay curves calibrated against the circuit.

@@ -50,7 +50,7 @@ impl<'a, P: Param> Knob303<'a, P> {
         self
     }
 
-    /// Hover text: what the knob does. Device banks use short labels (MIX2,
+    /// Hover text: what the knob does. Device banks use short labels (VCO2,
     /// R-COMP, DYN), so their knobs carry one (round-20 #11).
     pub fn tooltip(mut self, text: &'a str) -> Self {
         self.tooltip = Some(text);

@@ -32,10 +32,12 @@ fn test_reso_gain_comp_scaling() {
         0.0,
         0.0,
         0.0,
+        1.0, // osc1_vol
         0.0,
         OscWave::Saw,
         0.5,
         0.0,
+        plugin303::params::OscMixMode::Sum,
         0.8,
         0.8, // high resonance
         0.0,
@@ -106,10 +108,12 @@ fn test_reso_gain_comp_zero_at_zero_reso() {
         0.0,
         0.0,
         0.0,
+        1.0, // osc1_vol
         0.0,
         OscWave::Saw,
         0.5,
         0.0,
+        plugin303::params::OscMixMode::Sum,
         0.8,
         0.0, // zero resonance
         0.0,
