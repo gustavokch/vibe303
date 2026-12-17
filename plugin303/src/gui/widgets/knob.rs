@@ -74,9 +74,14 @@ impl<'a, P: Param<Plain = f32>> Widget for Knob303<'a, P> {
         let center = pos2(rect.center().x, rect.top() + self.radius + 2.0);
         let normalized = self.param.unmodulated_normalized_value();
 
-        // Interaction
+        // Interaction. The drag keeps its own unsnapped position: a stepped
+        // parameter (OCTAVE, TRANSPOSE) snaps every set to a whole step, so
+        // adding each frame's delta to its value would drop every move
+        // smaller than half a step.
+        let drag_id = response.id.with("drag");
         if response.drag_started() {
             self.setter.begin_set_parameter(self.param);
+            ui.data_mut(|d| d.insert_temp(drag_id, normalized));
         }
         if response.dragged() {
             let drag_delta = -response.drag_delta().y;
@@ -85,12 +90,15 @@ impl<'a, P: Param<Plain = f32>> Widget for Knob303<'a, P> {
             } else {
                 0.005
             };
-            let new_val = (normalized + drag_delta * sensitivity).clamp(0.0, 1.0);
+            let from = ui.data(|d| d.get_temp::<f32>(drag_id)).unwrap_or(normalized);
+            let new_val = (from + drag_delta * sensitivity).clamp(0.0, 1.0);
+            ui.data_mut(|d| d.insert_temp(drag_id, new_val));
             self.setter.set_parameter_normalized(self.param, new_val);
             response.mark_changed();
         }
         if response.drag_stopped() {
             self.setter.end_set_parameter(self.param);
+            ui.data_mut(|d| d.remove::<f32>(drag_id));
         }
         if response.double_clicked() {
             self.setter.begin_set_parameter(self.param);
