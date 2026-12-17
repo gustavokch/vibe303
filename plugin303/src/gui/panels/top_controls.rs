@@ -1,7 +1,7 @@
 use std::cell::Cell;
 
 use nih_plug::prelude::{FloatParam, Param, ParamSetter};
-use nih_plug_egui::egui::{vec2, Align, Layout, Ui};
+use nih_plug_egui::egui::{vec2, Align, Layout, Ui, Vec2, Widget};
 
 use crate::gui::theme;
 use crate::gui::widgets::caption::GROUP_CAPTION_H;
@@ -88,25 +88,19 @@ pub fn render_voice_panel(ui: &mut Ui, params: &Plugin303Params, setter: &ParamS
                 ui.add_space(4.0);
 
                 ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
-                let col_w = ui.available_width() / 9.0;
-                let col_h = ui.available_height();
-                let mut render_knob = |knob: Knob303<'_, _>| {
-                    ui.allocate_ui_with_layout(
-                        vec2(col_w, col_h),
-                        Layout::top_down(Align::Center),
-                        |ui| {
-                            ui.add(knob);
-                        },
-                    );
-                };
-                render_knob(
+                let col = vec2(ui.available_width() / 9.0, ui.available_height());
+                knob_column(
+                    ui,
+                    col,
                     Knob303::new(&params.octave, setter, "OCTAVE", theme::KNOB_RADIUS_LARGE)
                         .tooltip(
                             "Shifts every note by octaves: MIDI input, the sequencer and its \
                              MIDI out",
                         ),
                 );
-                render_knob(
+                knob_column(
+                    ui,
+                    col,
                     Knob303::new(
                         &params.transpose,
                         setter,
@@ -118,13 +112,14 @@ pub fn render_voice_panel(ui: &mut Ui, params: &Plugin303Params, setter: &ParamS
                              MIDI out",
                     ),
                 );
-                render_knob(Knob303::new(
-                    &params.tuning,
-                    setter,
-                    "TUNING",
-                    theme::KNOB_RADIUS_LARGE,
-                ));
-                render_knob(
+                knob_column(
+                    ui,
+                    col,
+                    Knob303::new(&params.tuning, setter, "TUNING", theme::KNOB_RADIUS_LARGE),
+                );
+                knob_column(
+                    ui,
+                    col,
                     Knob303::new(&params.cutoff, setter, "CUTOFF", theme::KNOB_RADIUS_LARGE)
                         .value_text(crate::value_text::cutoff(
                             params.cutoff.unmodulated_plain_value(),
@@ -133,39 +128,46 @@ pub fn render_voice_panel(ui: &mut Ui, params: &Plugin303Params, setter: &ParamS
                         ))
                         .tooltip(CUTOFF_HINT),
                 );
-                render_knob(Knob303::new(
-                    &params.resonance,
-                    setter,
-                    "RESONANCE",
-                    theme::KNOB_RADIUS_LARGE,
-                ));
-                render_knob(Knob303::new(
-                    &params.env_mod,
-                    setter,
-                    "ENV MOD",
-                    theme::KNOB_RADIUS_LARGE,
-                ));
-                render_knob(Knob303::new(
-                    &params.decay,
-                    setter,
-                    "DECAY",
-                    theme::KNOB_RADIUS_LARGE,
-                ));
-                render_knob(Knob303::new(
-                    &params.accent,
-                    setter,
-                    "ACCENT",
-                    theme::KNOB_RADIUS_LARGE,
-                ));
-                render_knob(Knob303::new(
-                    &params.volume,
-                    setter,
-                    "VOLUME",
-                    theme::KNOB_RADIUS_LARGE,
-                ));
+                knob_column(
+                    ui,
+                    col,
+                    Knob303::new(
+                        &params.resonance,
+                        setter,
+                        "RESONANCE",
+                        theme::KNOB_RADIUS_LARGE,
+                    ),
+                );
+                knob_column(
+                    ui,
+                    col,
+                    Knob303::new(&params.env_mod, setter, "ENV MOD", theme::KNOB_RADIUS_LARGE),
+                );
+                knob_column(
+                    ui,
+                    col,
+                    Knob303::new(&params.decay, setter, "DECAY", theme::KNOB_RADIUS_LARGE),
+                );
+                knob_column(
+                    ui,
+                    col,
+                    Knob303::new(&params.accent, setter, "ACCENT", theme::KNOB_RADIUS_LARGE),
+                );
+                knob_column(
+                    ui,
+                    col,
+                    Knob303::new(&params.volume, setter, "VOLUME", theme::KNOB_RADIUS_LARGE),
+                );
             });
         },
     );
+}
+
+/// Lays `knob` out centred at the top of a `size` column.
+fn knob_column(ui: &mut Ui, size: Vec2, knob: impl Widget) {
+    ui.allocate_ui_with_layout(size, Layout::top_down(Align::Center), |ui| {
+        ui.add(knob);
+    });
 }
 
 pub fn render_envelope_panel(ui: &mut Ui, params: &Plugin303Params, setter: &ParamSetter) {

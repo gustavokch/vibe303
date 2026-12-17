@@ -245,8 +245,8 @@ impl Plugin for Plugin303 {
                 "osc_mix_mode",
                 ParamValue::I32(OscMixMode::Sum.to_index() as i32),
             ),
-            ("octave", ParamValue::F32(0.0)),
-            ("transpose", ParamValue::F32(0.0)),
+            ("octave", ParamValue::I32(0)),
+            ("transpose", ParamValue::I32(0)),
         ] {
             state.params.insert(id.to_string(), value);
         }

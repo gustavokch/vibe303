@@ -165,12 +165,13 @@ fn mix2_sessions_load_with_the_same_mix() {
     assert_eq!(f32_param(&state, "osc1_vol"), 0.75);
     assert_eq!(f32_param(&state, "osc2_vol"), 0.25);
     assert!((f32_param(&state, "sub_vol") - 0.6).abs() < 1e-6);
-    assert!(matches!(
-        state.params.get("osc_mix_mode"),
-        Some(ParamValue::I32(0))
-    ));
-    assert_eq!(f32_param(&state, "octave"), 0.0);
-    assert_eq!(f32_param(&state, "transpose"), 0.0);
+    for id in ["osc_mix_mode", "octave", "transpose"] {
+        assert!(
+            matches!(state.params.get(id), Some(ParamValue::I32(0))),
+            "{id} is {:?}",
+            state.params.get(id)
+        );
+    }
 }
 
 /// A session saved with the mixer loads as saved.
@@ -180,12 +181,15 @@ fn mixer_sessions_load_unchanged() {
         ("osc1_vol", ParamValue::F32(0.3)),
         ("osc2_vol", ParamValue::F32(0.25)),
         ("sub_vol", ParamValue::F32(0.8)),
-        ("transpose", ParamValue::F32(5.0)),
+        ("transpose", ParamValue::I32(5)),
     ]);
     <Plugin303 as Plugin>::filter_state(&mut state);
 
     assert_eq!(f32_param(&state, "osc1_vol"), 0.3);
     assert_eq!(f32_param(&state, "sub_vol"), 0.8);
-    assert_eq!(f32_param(&state, "transpose"), 5.0);
+    assert!(matches!(
+        state.params.get("transpose"),
+        Some(ParamValue::I32(5))
+    ));
     assert_eq!(state.params.len(), 4);
 }

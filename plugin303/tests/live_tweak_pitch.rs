@@ -1,9 +1,7 @@
 use plugin303::dsp::filter::Tier;
 use plugin303::dsp::vco::Vco303;
 use plugin303::dsp::voice::Voice;
-use plugin303::params::{
-    CircuitTopology, CompTolerance, OscMixMode, OscWave, VcaEnvMode, VcfTaps,
-};
+use plugin303::params::{CircuitTopology, CompTolerance, OscMixMode, OscWave, VcaEnvMode, VcfTaps};
 
 fn realized_hz(buf: &[f32], sr: f32) -> f32 {
     let (mut first_t, mut last_t, mut count) = (-1.0f64, 0.0f64, 0i64);

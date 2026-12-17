@@ -46,7 +46,12 @@ where
     let host = LastSet::default();
     let setter = ParamSetter::new(&host);
     let mut add = |ui: &mut Ui| {
-        ui.add(Knob303::new(param, &setter, "KNOB", theme::KNOB_RADIUS_LARGE));
+        ui.add(Knob303::new(
+            param,
+            &setter,
+            "KNOB",
+            theme::KNOB_RADIUS_LARGE,
+        ));
     };
     let mut rig = Rig::new(vec2(120.0, 120.0));
     rig.shapes(&mut add);

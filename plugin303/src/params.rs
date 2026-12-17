@@ -330,9 +330,9 @@ pub struct Plugin303Params {
     #[id = "tuning"]
     pub tuning: FloatParam,
     #[id = "octave"]
-    pub octave: FloatParam,
+    pub octave: IntParam,
     #[id = "transpose"]
-    pub transpose: FloatParam,
+    pub transpose: IntParam,
     #[id = "cutoff"]
     pub cutoff: FloatParam,
     #[id = "resonance"]
@@ -486,7 +486,7 @@ impl Plugin303Params {
     /// OCTAVE and TRANSPOSE in semitones: the shift of every played note, in
     /// the voice and in the sequencer's MIDI out.
     pub fn transpose_semitones(&self) -> i32 {
-        (self.octave.value() * 12.0 + self.transpose.value()).round() as i32
+        self.octave.value() * 12 + self.transpose.value()
     }
 
     pub fn is_param_active(&self, param_id: &str) -> bool {
@@ -636,11 +636,7 @@ impl Default for Plugin303Params {
         } else {
             0.0
         };
-        let (default_octave, default_transpose) = if qa_knob_extremes {
-            (-2.0, -12.0)
-        } else {
-            (0.0, 0.0)
-        };
+        let (default_octave, default_transpose) = if qa_knob_extremes { (-2, -12) } else { (0, 0) };
         let default_cutoff = if qa_knobs { 0.75 } else { 0.5 };
 
         let (default_osc1_pitch, default_osc2_pitch) = if qa_knob_extremes {
@@ -687,27 +683,19 @@ impl Default for Plugin303Params {
             .with_unit(" ct")
             .with_value_to_string(Arc::new(crate::value_text::signed)),
 
-            octave: FloatParam::new(
+            octave: IntParam::new(
                 "Octave",
                 default_octave,
-                FloatRange::Linear {
-                    min: -2.0,
-                    max: 2.0,
-                },
+                IntRange::Linear { min: -2, max: 2 },
             )
-            .with_step_size(1.0)
             .with_unit(" oct")
             .with_value_to_string(Arc::new(crate::value_text::signed_int)),
 
-            transpose: FloatParam::new(
+            transpose: IntParam::new(
                 "Transpose",
                 default_transpose,
-                FloatRange::Linear {
-                    min: -12.0,
-                    max: 12.0,
-                },
+                IntRange::Linear { min: -12, max: 12 },
             )
-            .with_step_size(1.0)
             .with_unit(" st")
             .with_value_to_string(Arc::new(crate::value_text::signed_int)),
 

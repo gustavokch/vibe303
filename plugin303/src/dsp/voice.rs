@@ -1544,8 +1544,7 @@ impl Voice {
         // OCTAVE/TRANSPOSE move the note, up to FUN's range: past C8 the
         // circuit VCO's LUT has no pitch, and past the sample rate the
         // polyBLEP phase runs away. TUNING (cents) shifts both VCOs on top.
-        let note_st =
-            (self.current_pitch_st + self.transpose_st).clamp(FUN_NOTE_MIN, FUN_NOTE_MAX);
+        let note_st = (self.current_pitch_st + self.transpose_st).clamp(FUN_NOTE_MIN, FUN_NOTE_MAX);
         let tuning_st = self.tuning_offset / 100.0;
 
         let osc1_f = 440.0
