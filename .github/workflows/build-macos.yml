@@ -42,7 +42,7 @@ jobs:
       # macOS SDK is needed so coreaudio-sys etc. can link the system frameworks.
       MACOSX_SDK_VERSION: "14.5"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install libclang for build host
         run: |
@@ -135,7 +135,7 @@ jobs:
     runs-on: [self-hosted, linux, x64]
     steps:
       - name: Download all artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: artifacts
 
